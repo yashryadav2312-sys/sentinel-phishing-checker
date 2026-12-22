@@ -1,0 +1,64 @@
+# Urgent / threatening language
+act now
+account suspended
+account will be suspended
+verify immediately
+urgent action
+immediately
+limited time
+account will be closed
+unusual activity
+confirm your identity
+failure to respond
+click here immediately
+final notice
+account locked
+unauthorized access detected
+
+# Sensitive information requests
+enter your password
+provide your password
+confirm your password
+one-time password
+otp
+pin number
+credit card number
+cvv
+social security number
+bank account number
+payment details
+wire transfer
+update your billing
+verify your payment
+
+# Generic greetings
+dear customer
+dear user
+dear sir/madam
+dear valued customer
+dear account holder
+dear member
+
+# Risky attachment extensions
+.exe
+.scr
+.bat
+.cmd
+.js
+.vbs
+.jar
+.zip
+.rar
+.docm
+.xlsm
+.pptm
+
+# Known URL shorteners
+bit.ly
+tinyurl.com
+goo.gl
+t.co
+ow.ly
+is.gd
+buff.ly
+rebrand.ly
