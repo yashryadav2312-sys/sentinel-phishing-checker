@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sentinel — Phishing Awareness Checker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F1A1C;--card:#142427;--card2:#1A2E31;--line:#2B4347;--text:#E7EFEE;--sub:#92ACAE;
+--low:#4F9B6E;--med:#D1A23F;--high:#D15A4A;--amber:#D1A23F;
+--serif:'Fraunces',Georgia,serif;--sans:'Inter',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;color-scheme:dark}
+:root[data-theme="light"]{--bg:#EEF3F0;--card:#FFFFFF;--card2:#F3F7F3;--line:#D7E2DC;--text:#13201F;--sub:#5B6F6D;color-scheme:light}
+*{box-sizing:border-box}html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:760px;margin:0 auto;padding:22px 20px 6px}
+.brand h1{font-family:var(--serif);font-size:23px;margin:0}
+.brand .tag{font-size:12px;color:var(--sub);line-height:1.5}
+main{max-width:760px;margin:0 auto;padding:10px 20px 50px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:15px}
+.btn{font:600 13px var(--sans);border:1px solid var(--line);background:var(--card2);color:var(--text);padding:9px 13px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--amber)}
+.btn:focus-visible,textarea:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+label,.sect-h{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--sub);margin-bottom:8px}
+textarea{width:100%;min-height:230px;resize:vertical;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;font:12.5px/1.6 var(--mono)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.notice{font-size:11.5px;color:var(--sub);line-height:1.55;margin-top:10px}
+.risk{display:flex;align-items:center;gap:16px;margin-top:4px;flex-wrap:wrap}
+.riskbadge{font-family:var(--serif);font-size:21px;font-weight:700;padding:6px 16px;border-radius:999px;color:#10181a}
+.riskscore{font:13px var(--mono);color:var(--sub)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;font-size:12.5px}
+.fields div{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+.fields b{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--sub);margin-bottom:3px}
+@media(max-width:520px){.fields{grid-template-columns:1fr}}
+.linklist{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.linkrow{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:12.5px}
+.linkrow .arrow{color:var(--sub);margin:0 6px}
+.warnlist{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.warn{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:10px 12px;border-radius:9px;background:var(--card2);border-left:3px solid var(--line)}
+.warn.hit{border-left-color:var(--high)}
+.warn .w{font-weight:600;display:block;margin-bottom:2px}
+.warn .ok{color:var(--low)}
+.footerbox{font-size:11.5px;color:var(--sub);line-height:1.6;margin-top:16px;text-align:center}
+.empty{font-size:13px;color:var(--sub);text-align:center;padding:14px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>Sentinel</h1><div class="tag">Phishing awareness checker — analysis runs locally, links are never opened</div></div>
+  <button class="btn" id="themeBtn" type="button">Theme</button>
+</header>
+<main>
+  <div class="card">
+    <label for="emailInput">Paste a sample email (headers + blank line + body)</label>
+    <textarea id="emailInput" spellcheck="false" placeholder="From: Name <address@example.com>
+Reply-To: someone@example.com
+Subject: Subject line
+Attachment: file.pdf
+
+Email body here. Links can be written as [link text](http://example.com) or as plain URLs."></textarea>
+    <div class="actions">
+      <button class="btn" id="analyzeBtn" type="button">Analyze email</button>
+      <button class="btn" id="phishBtn" type="button">Load phishing sample</button>
+      <button class="btn" id="legitBtn" type="button">Load legitimate sample</button>
+      <button class="btn" id="clearBtn" type="button">Clear</button>
+    </div>
+    <div class="notice">This tool only reads the text you paste. It never fetches, opens or clicks any link or attachment. Use only sample or fake emails — never paste an email containing real personal data.</div>
+  </div>
+
+  <div class="card">
+    <div class="sect-h">Risk level</div>
+    <div class="risk"><span class="riskbadge" id="riskBadge" style="background:var(--line);color:var(--sub)">No email analyzed</span><span class="riskscore" id="riskScore"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="sect-h">Parsed fields</div>
+    <div class="fields" id="fields"><div class="empty" style="grid-column:1/-1">Paste an email and click Analyze.</div></div>
+  </div>
+
+  <div class="card">
+    <div class="sect-h">Links found</div>
+    <div class="linklist" id="linklist"><div class="empty">No links analyzed yet.</div></div>
+  </div>
+
+  <div class="card">
+    <div class="sect-h">Warnings and explanations</div>
+    <div class="warnlist" id="warnlist"><div class="empty">Results appear here after analysis.</div></div>
+  </div>
+
+  <div class="footerbox">Sentinel is a learning aid, not a replacement for email security software or human judgment. It can miss new or well-written phishing emails, and it may occasionally flag a legitimate email. See the project's <code>docs/limitations.md</code> for the full list.</div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+var TRUSTED=["paypal.com","amazon.com","google.com","microsoft.com","apple.com","netflix.com","facebook.com",
+"instagram.com","linkedin.com","twitter.com","x.com","bankofamerica.com","chase.com","wellsfargo.com",
+"hdfcbank.com","icicibank.com","irs.gov","dropbox.com","github.com","adobe.com","ebay.com","walmart.com",
+"americanexpress.com","visa.com","mastercard.com","whatsapp.com","outlook.com","yahoo.com"];
+var FREE_MAIL=["gmail.com","yahoo.com","outlook.com","hotmail.com","mail.ru","protonmail.com","aol.com","icloud.com","zoho.com"];
+var BRAND_KEYWORDS={paypal:"paypal.com",amazon:"amazon.com",apple:"apple.com",microsoft:"microsoft.com",
+google:"google.com",netflix:"netflix.com",irs:"irs.gov",facebook:"facebook.com",instagram:"instagram.com",
+linkedin:"linkedin.com",dropbox:"dropbox.com",github:"github.com",ebay:"ebay.com",walmart:"walmart.com"};
+var SHORTENERS=["bit.ly","tinyurl.com","goo.gl","t.co","ow.ly","is.gd","buff.ly","rebrand.ly"];
+var URGENT=["act now","account suspended","account will be suspended","verify immediately","urgent action",
+"immediately","limited time","account will be closed","unusual activity","confirm your identity",
+"failure to respond","click here immediately","final notice","account locked","unauthorized access detected"];
+var SENSITIVE=["enter your password","provide your password","confirm your password","one-time password","otp",
+"pin number","credit card number","cvv","social security number","bank account number","payment details",
+"wire transfer","update your billing","verify your payment"];
+var GREETINGS=["dear customer","dear user","dear sir/madam","dear valued customer","dear account holder","dear member"];
+var RISKY_EXT={".exe":"Windows executable — can run arbitrary code the moment it's opened.",
+".scr":"Screensaver file — a common disguise for executables.",
+".bat":"Windows batch script — runs commands automatically.",
+".cmd":"Windows command script — runs commands automatically.",
+".js":"JavaScript file — can run code if opened outside a browser sandbox.",
+".vbs":"VBScript file — a classic malware delivery format.",
+".jar":"Java archive — can execute code across platforms.",
+".zip":"Compressed archive — can hide an executable or script inside.",
+".rar":"Compressed archive — can hide an executable or script inside.",
+".docm":"Macro-enabled Word document — can run malicious macros.",
+".xlsm":"Macro-enabled Excel document — can run malicious macros.",
+".pptm":"Macro-enabled PowerPoint document — can run malicious macros."};
+function parseEmail(raw){
+  var lines=raw.split(/\r?\n/);
+  var headers={},bodyStart=lines.length;
+  for(var i=0;i<lines.length;i++){
+    if(lines[i].trim()===""){bodyStart=i+1;break}
+    var m=lines[i].match(/^([A-Za-z\-]+):\s*(.*)$/);
+    if(m) headers[m[1].toLowerCase()]=m[2].trim();
+  }
+  var body=lines.slice(bodyStart).join("\n");
+  var fromRaw=headers["from"]||"";
+  var fm=fromRaw.match(/^(.*)<(.+)>$/);
+  var fromName= fm? fm[1].trim().replace(/^"|"$/g,'') : "";
+  var fromAddr= fm? fm[2].trim() : fromRaw.trim();
+  var fromDomain= (fromAddr.split("@")[1]||"").toLowerCase();
+  var replyTo=(headers["reply-to"]||"").trim();
+  var replyDomain= replyTo? (replyTo.split("@")[1]||"").toLowerCase().replace(/[<>]/g,'') : "";
+  var attachments=(headers["attachment"]||"").split(",").map(function(s){return s.trim()}).filter(Boolean);
+  var subject=headers["subject"]||"";
+
+  var links=[];
+  var md=/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,mm;
+  var consumed=body;
+  while((mm=md.exec(body))!==null) links.push({text:mm[1],url:mm[2]});
+  consumed=consumed.replace(md,"");
+  var bare=/https?:\/\/[^\s)<>"']+/g,bm;
+  while((bm=bare.exec(consumed))!==null) links.push({text:bm[0],url:bm[0]});
+
+  return {fromName:fromName,fromAddr:fromAddr,fromDomain:fromDomain,replyTo:replyTo,replyDomain:replyDomain,
+    subject:subject,attachments:attachments,body:body,links:links};
+}
+
+function domainOf(url){
+  try{ return new URL(url).hostname.toLowerCase(); }catch(e){ return ""; }
+}
+function normalizeDomain(d){
+  return d.toLowerCase().replace(/rn/g,"m").replace(/0/g,"o").replace(/1/g,"l").replace(/5/g,"s").replace(/3/g,"e").replace(/-/g,"");
+}
+function isIP(host){ return /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host); }
+
+function analyze(raw){
+  var e=parseEmail(raw);
+  var findings=[];
+  var checks={};
+
+  /* Sender checks */
+  var brandHit=null;
+  Object.keys(BRAND_KEYWORDS).forEach(function(kw){
+    if(e.fromName.toLowerCase().indexOf(kw)>=0) brandHit=kw;
+  });
+  checks.senderMismatch = brandHit && e.fromDomain.indexOf(BRAND_KEYWORDS[brandHit].split(".")[0])<0;
+  if(checks.senderMismatch) findings.push({w:3,title:"Sender display name does not match the address",
+    text:'The display name "'+e.fromName+'" suggests '+brandHit+', but the actual address domain is "'+e.fromDomain+'". A mismatched display name is one of the easiest ways to impersonate a trusted sender, since most inboxes show the display name prominently and hide the real address.'});
+
+  var lookalike=null;
+  TRUSTED.forEach(function(t){
+    var base=t.split(".")[0];
+    if(e.fromDomain===t) return;
+    if(normalizeDomain(e.fromDomain)===normalizeDomain(t)) lookalike=t;
+    else if(e.fromDomain.indexOf(t+".")===0 || e.fromDomain.indexOf("."+t+".")>=0) lookalike=t;
+    else if(e.fromDomain.indexOf(base)>=0 && e.fromDomain!==t) lookalike=lookalike||t;
+  });
+  checks.lookalikeDomain = !!lookalike;
+  if(checks.lookalikeDomain) findings.push({w:3,title:"Sender domain looks like a known brand, but isn't",
+    text:'The domain "'+e.fromDomain+'" closely resembles "'+lookalike+'" (using character substitutions, an extra subdomain, or an added word). This is a classic look-alike domain used to make a fake sender look legitimate at a glance.'});
+
+  checks.replyToMismatch = e.replyDomain && e.replyDomain!==e.fromDomain;
+  if(checks.replyToMismatch) findings.push({w:2,title:"Reply-To address differs from the sender",
+    text:'Replies would go to "'+e.replyDomain+'", not the sender\u2019s own domain "'+e.fromDomain+'". Legitimate organizations rarely redirect replies to an unrelated address.'});
+
+  checks.freeMailBrand = brandHit && FREE_MAIL.indexOf(e.fromDomain)>=0;
+  if(checks.freeMailBrand) findings.push({w:2,title:"A company name is sent from a free email service",
+    text:'The message claims to be from '+brandHit+' but was sent from "'+e.fromDomain+'", a free consumer email service. Real organizations send from their own company domain.'});
+
+  /* Link checks */
+  var linkWarnFlags={mismatch:false,ip:false,shortener:false,http:false,longsub:false};
+  e.links.forEach(function(l){
+    var host=domainOf(l.url);
+    var textLooksLikeUrl=/[a-z0-9-]+\.[a-z]{2,}/i.test(l.text) && l.text!==l.url;
+    if(textLooksLikeUrl){
+      var textDomain=(l.text.match(/([a-z0-9-]+\.[a-z]{2,})/i)||[])[1];
+      if(textDomain && host && textDomain.toLowerCase()!==host) linkWarnFlags.mismatch=true;
+    }
+    if(isIP(host)) linkWarnFlags.ip=true;
+    if(SHORTENERS.indexOf(host)>=0) linkWarnFlags.shortener=true;
+    if(l.url.indexOf("https://")!==0) linkWarnFlags.http=true;
+    if((host.match(/\./g)||[]).length>=4 || host.length>40) linkWarnFlags.longsub=true;
+  });
+  if(linkWarnFlags.mismatch) findings.push({w:3,title:"Link text does not match where it actually goes",
+    text:"At least one link displays one website but points to a different address — a common way to disguise a malicious destination behind a trusted-looking label."});
+  if(linkWarnFlags.ip) findings.push({w:3,title:"A link points to a raw IP address",
+    text:"Legitimate organizations almost never link directly to a numeric IP address instead of a domain name; this often indicates an unregistered or temporary malicious host."});
+  if(linkWarnFlags.shortener) findings.push({w:2,title:"A link uses a URL shortener",
+    text:"Shortened links hide the real destination until after you click, which attackers use to bypass quick visual checks."});
+  if(linkWarnFlags.longsub) findings.push({w:2,title:"A link uses an unusually long or complex domain",
+    text:"Extra subdomains or an unusually long hostname can be used to bury a fake domain in a way that looks plausible at a glance."});
+  if(linkWarnFlags.http) findings.push({w:1,title:"A link does not use HTTPS",
+    text:"Links without HTTPS are not encrypted in transit; legitimate login or payment pages almost always use HTTPS."});
+
+  /* Content checks */
+  var lowerBody=(e.subject+" "+e.body).toLowerCase();
+  checks.urgent = URGENT.some(function(p){return lowerBody.indexOf(p)>=0});
+  if(checks.urgent) findings.push({w:2,title:"Urgent or threatening language",
+    text:"The message creates time pressure or implies a negative consequence for inaction. Urgency is a deliberate social-engineering tactic used to short-circuit careful thinking."});
+
+  checks.sensitive = SENSITIVE.some(function(p){return lowerBody.indexOf(p)>=0});
+  if(checks.sensitive) findings.push({w:3,title:"Requests a password, OTP, or payment details",
+    text:"Legitimate services do not ask you to send a password, one-time code, or full payment details by email or by following a link in one."});
+
+  checks.greeting = GREETINGS.some(function(p){return lowerBody.indexOf(p)>=0});
+  if(checks.greeting) findings.push({w:1,title:"Generic greeting instead of your name",
+    text:'A greeting like "Dear Customer" suggests a mass-sent message rather than something from an organization that already knows your name.'});
+
+  /* Attachment checks */
+  var riskyAtt=[];
+  e.attachments.forEach(function(a){
+    var ext=(a.match(/\.[a-z0-9]+$/i)||[""])[0].toLowerCase();
+    if(RISKY_EXT[ext]) riskyAtt.push({name:a,ext:ext});
+  });
+  checks.riskyAttachment = riskyAtt.length>0;
+  riskyAtt.forEach(function(a){
+    findings.push({w:3,title:'Risky attachment type: "'+a.name+'"',
+      text:RISKY_EXT[a.ext]+" Never open an unexpected attachment of this type, even if the sender looks familiar."});
+  });
+
+  var score=findings.reduce(function(s,f){return s+f.w},0);
+  var level= score<=3?"low" : score<=7?"med":"high";
+
+  return {e:e,findings:findings,checks:checks,score:score,level:level,linkWarnFlags:linkWarnFlags};
+      }
+  var LEVEL_LABEL={low:"Low Risk",med:"Medium Risk",high:"High Risk"};
+var LEVEL_COLOR={low:"var(--low)",med:"var(--med)",high:"var(--high)"};
+
+function render(result){
+  if(!result){
+    $("riskBadge").textContent="No email analyzed";$("riskBadge").style.background="var(--line)";$("riskBadge").style.color="var(--sub)";
+    $("riskScore").textContent="";
+    $("fields").innerHTML='<div class="empty" style="grid-column:1/-1">Paste an email and click Analyze.</div>';
+    $("linklist").innerHTML='<div class="empty">No links analyzed yet.</div>';
+    $("warnlist").innerHTML='<div class="empty">Results appear here after analysis.</div>';
+    return;
+  }
+  var r=result,e=r.e;
+  $("riskBadge").textContent=LEVEL_LABEL[r.level];
+  $("riskBadge").style.background=LEVEL_COLOR[r.level];
+  $("riskBadge").style.color="#10181a";
+  $("riskScore").textContent="Risk score: "+r.score+" ("+r.findings.length+" indicator"+(r.findings.length===1?"":"s")+" found)";
+
+  var fields=$("fields");fields.innerHTML="";
+  var rows=[["From display name",e.fromName||"(none)"],["From address",e.fromAddr||"(none)"],
+    ["Reply-To",e.replyTo||"(not set)"],["Subject",e.subject||"(none)"],
+    ["Attachments",e.attachments.length?e.attachments.join(", "):"(none)"],
+    ["Links found",String(e.links.length)]];
+  rows.forEach(function(row){
+    var d=document.createElement("div");
+    var b=document.createElement("b");b.textContent=row[0];
+    var v=document.createElement("div");v.textContent=row[1];
+    d.appendChild(b);d.appendChild(v);fields.appendChild(d);
+  });
+
+  var ll=$("linklist");ll.innerHTML="";
+  if(!e.links.length){ ll.innerHTML='<div class="empty">No links found in this email.</div>'; }
+  else e.links.forEach(function(l){
+    var row=document.createElement("div");row.className="linkrow";
+    var t=document.createElement("span");t.textContent=l.text;
+    var arr=document.createElement("span");arr.className="arrow";arr.textContent="→ actually goes to →";
+    var u=document.createElement("span");u.style.fontFamily="var(--mono)";u.style.fontSize="12px";u.textContent=l.url;
+    row.appendChild(t);row.appendChild(arr);row.appendChild(u);ll.appendChild(row);
+  });
+
+  var wl=$("warnlist");wl.innerHTML="";
+  if(!r.findings.length){
+    var okrow=document.createElement("div");okrow.className="warn";
+    okrow.innerHTML='<span><span class="w ok">No indicators detected</span>This does not guarantee the email is safe — Sentinel only checks for known patterns.</span>';
+    wl.appendChild(okrow);
+  } else r.findings.sort(function(a,b){return b.w-a.w}).forEach(function(f){
+    var row=document.createElement("div");row.className="warn hit";
+    var wrap=document.createElement("span");
+    var title=document.createElement("span");title.className="w";title.textContent=f.title+" (weight "+f.w+")";
+    var text=document.createElement("span");text.textContent=f.text;
+    wrap.appendChild(title);wrap.appendChild(text);row.appendChild(wrap);wl.appendChild(row);
+  });
+}
+
+var PHISH_SAMPLE=
+"From: PayPal Support <support@paypa1-secure.com>\n"+
+"Reply-To: service@mail-verify.ru\n"+
+"Subject: Urgent: Your account will be suspended!\n"+
+"Attachment: invoice.exe\n\n"+
+"Dear Customer,\n\n"+
+"We have detected unusual activity on your account. Your account will be suspended within 24 hours unless you verify your identity immediately.\n\n"+
+"Please confirm your password and payment details by clicking the link below: [www.paypal.com/login](http://192.0.2.44/login)\n\n"+
+"Failure to respond immediately will result in permanent account closure.\n\n"+
+"Thank you,\nPayPal Security Team";
+
+var LEGIT_SAMPLE=
+"From: Yash Ryadav <yash.ryadav@example.com>\n"+
+"Reply-To: yash.ryadav@example.com\n"+
+"Subject: Notes from today's project meeting\n\n"+
+"Hi team,\n\n"+
+"Thanks for joining the call today. I've attached the summary below and linked the shared folder for reference: [Project Drive](https://drive.example.com/folder/abc123)\n\n"+
+"Let me know if I missed anything.\n\n"+
+"Best,\nYash";
+
+$("phishBtn").addEventListener("click",function(){ $("emailInput").value=PHISH_SAMPLE; });
+$("legitBtn").addEventListener("click",function(){ $("emailInput").value=LEGIT_SAMPLE; });
+$("clearBtn").addEventListener("click",function(){ $("emailInput").value=""; render(null); });
+$("analyzeBtn").addEventListener("click",function(){
+  var raw=$("emailInput").value;
+  if(!raw.trim()){ render(null); return; }
+  render(analyze(raw));
+});
+$("themeBtn").addEventListener("click",function(){
+  var d=document.documentElement; d.dataset.theme = d.dataset.theme==="light"?"dark":"light";
+});
+render(null);
+})();
+</script>
+</body>
+</html>
