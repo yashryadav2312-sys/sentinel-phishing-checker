@@ -1,0 +1,12 @@
+From: Yash Ryadav <yash.ryadav@example.com>
+Reply-To: yash.ryadav@example.com
+Subject: Notes from today's project meeting
+
+Hi team,
+
+Thanks for joining the call today. I've attached the summary below and linked the shared folder for reference: [Project Drive](https://drive.example.com/folder/abc123)
+
+Let me know if I missed anything.
+
+Best,
+Yash
