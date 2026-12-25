@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Sentinel — Phishing Awareness Checker</title>
+<meta name="claude:search" content="Sentinel is a phishing awareness checker. Paste a sample email's headers and body and it checks the sender display name against the real address, look-alike and spoofed domains, link-text-versus-real-URL mismatches, IP-address and shortened links, urgent or threatening language, requests for passwords or payment, generic greetings, and risky attachment types, then shows a Low/Medium/High risk score with a plain-language reason for every warning. Links are only read as text, never opened.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
@@ -123,11 +124,12 @@ var RISKY_EXT={".exe":"Windows executable — can run arbitrary code the moment 
 ".docm":"Macro-enabled Word document — can run malicious macros.",
 ".xlsm":"Macro-enabled Excel document — can run malicious macros.",
 ".pptm":"Macro-enabled PowerPoint document — can run malicious macros."};
+
 function parseEmail(raw){
   var lines=raw.split(/\r?\n/);
   var headers={},bodyStart=lines.length;
   for(var i=0;i<lines.length;i++){
-    if(lines[i].trim()===""){bodyStart=i+1;break}
+        if(lines[i].trim()===""){bodyStart=i+1;break}
     var m=lines[i].match(/^([A-Za-z\-]+):\s*(.*)$/);
     if(m) headers[m[1].toLowerCase()]=m[2].trim();
   }
@@ -157,8 +159,11 @@ function parseEmail(raw){
 function domainOf(url){
   try{ return new URL(url).hostname.toLowerCase(); }catch(e){ return ""; }
 }
+function subChars(d){
+  return d.toLowerCase().replace(/rn/g,"m").replace(/0/g,"o").replace(/1/g,"l").replace(/5/g,"s").replace(/3/g,"e");
+}
 function normalizeDomain(d){
-  return d.toLowerCase().replace(/rn/g,"m").replace(/0/g,"o").replace(/1/g,"l").replace(/5/g,"s").replace(/3/g,"e").replace(/-/g,"");
+  return subChars(d).replace(/-/g,"");
 }
 function isIP(host){ return /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host); }
 
@@ -177,12 +182,14 @@ function analyze(raw){
     text:'The display name "'+e.fromName+'" suggests '+brandHit+', but the actual address domain is "'+e.fromDomain+'". A mismatched display name is one of the easiest ways to impersonate a trusted sender, since most inboxes show the display name prominently and hide the real address.'});
 
   var lookalike=null;
+  var subFromDash=subChars(e.fromDomain);
+  var normFrom=normalizeDomain(e.fromDomain);
   TRUSTED.forEach(function(t){
     var base=t.split(".")[0];
     if(e.fromDomain===t) return;
-    if(normalizeDomain(e.fromDomain)===normalizeDomain(t)) lookalike=t;
-    else if(e.fromDomain.indexOf(t+".")===0 || e.fromDomain.indexOf("."+t+".")>=0) lookalike=t;
-    else if(e.fromDomain.indexOf(base)>=0 && e.fromDomain!==t) lookalike=lookalike||t;
+    if(normFrom===normalizeDomain(t)) { lookalike=lookalike||t; return; }
+    if(base.length>=4 && (subFromDash.indexOf(base+"-")===0 || subFromDash.indexOf(base+".")===0)) { lookalike=lookalike||t; return; }
+    if(subFromDash.indexOf("."+base+".")>=0 || subFromDash.indexOf("."+t+".")>=0 || subFromDash.indexOf(t+".")===0) { lookalike=lookalike||t; return; }
   });
   checks.lookalikeDomain = !!lookalike;
   if(checks.lookalikeDomain) findings.push({w:3,title:"Sender domain looks like a known brand, but isn't",
@@ -200,9 +207,9 @@ function analyze(raw){
   var linkWarnFlags={mismatch:false,ip:false,shortener:false,http:false,longsub:false};
   e.links.forEach(function(l){
     var host=domainOf(l.url);
-    var textLooksLikeUrl=/[a-z0-9-]+\.[a-z]{2,}/i.test(l.text) && l.text!==l.url;
+    var textLooksLikeUrl=/(?:[a-z0-9-]+\.)+[a-z]{2,}/i.test(l.text) && l.text!==l.url;
     if(textLooksLikeUrl){
-      var textDomain=(l.text.match(/([a-z0-9-]+\.[a-z]{2,})/i)||[])[1];
+      var textDomain=(l.text.match(/((?:[a-z0-9-]+\.)+[a-z]{2,})/i)||[])[1];
       if(textDomain && host && textDomain.toLowerCase()!==host) linkWarnFlags.mismatch=true;
     }
     if(isIP(host)) linkWarnFlags.ip=true;
@@ -251,7 +258,7 @@ function analyze(raw){
   var level= score<=3?"low" : score<=7?"med":"high";
 
   return {e:e,findings:findings,checks:checks,score:score,level:level,linkWarnFlags:linkWarnFlags};
-      }
+}
   var LEVEL_LABEL={low:"Low Risk",med:"Medium Risk",high:"High Risk"};
 var LEVEL_COLOR={low:"var(--low)",med:"var(--med)",high:"var(--high)"};
 
